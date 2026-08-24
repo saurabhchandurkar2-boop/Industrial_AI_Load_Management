@@ -1,0 +1,33 @@
+# MATLAB generated files
+*.asv
+*.m~
+*.autosave
+
+# Large generated datasets
+data/processed/*.mat
+data/processed/*.csv
+data/simulated/*.csv
+
+# MATLAB generated model/training data
+models/*.mat
+
+# Generated results
+results/**/*.mat
+results/**/*.csv
+
+# MATLAB cache/temp
+*.log
+*.bak
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# VS Code
+.vscode/
+
+# Temporary files
+temp/
+tmp/
+
+matlab/industrial_ai_dashboard_v4_backup.m

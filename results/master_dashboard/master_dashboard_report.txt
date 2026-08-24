@@ -1,0 +1,17 @@
+INDUSTRIAL AI LOAD MANAGEMENT SYSTEM
+MASTER DASHBOARD REPORT
+========================================
+
+Average Load       : 237.66 kW
+Maximum Load       : 591.83 kW
+Minimum Load       : 63.07 kW
+Estimated Energy   : 2081937.94 kWh
+Estimated Cost     : Rs 16655503.54
+Critical Load %    : 8.76 %
+Average PF         : 0.896
+Minimum PF         : 0.813
+Load Std Dev       : 176.12 kW
+
+ANN MODEL: ANN V4
+FEATURES: 47
+DATA RECORDS: 35040
