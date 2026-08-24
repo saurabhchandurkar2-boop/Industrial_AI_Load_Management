@@ -1,15 +1,15 @@
-function industrial_ai_dashboard_v4
+function industrial_ai_dashboard_v6
 %% ============================================================
 % INDUSTRIAL AI LOAD MANAGEMENT SYSTEM
-% Dashboard V4.1 - Compact Professional Edition
-% ANN V6 | 72 Features | 15-Minute Forecast
+% Dashboard V6 - UI Improved Professional Edition
+% ANN V6 | 72 Features | 15-Minute Ahead Forecast
 %% ============================================================
 
 clc;
 
 fprintf('\n');
 fprintf('============================================================\n');
-fprintf('      INDUSTRIAL AI LOAD MANAGEMENT SYSTEM - V4.1\n');
+fprintf('      INDUSTRIAL AI LOAD MANAGEMENT SYSTEM - V6\n');
 fprintf('============================================================\n');
 
 %% ============================================================
@@ -36,7 +36,7 @@ rawDataFile = fullfile( ...
     'industrial_electrical_dataset_v2.csv');
 
 %% ============================================================
-% FILE CHECK
+% LOAD ANN V6 MODEL
 %% ============================================================
 
 fprintf('\nLoading ANN V6 forecast model...\n');
@@ -60,7 +60,7 @@ if ~isfield(M,'YPS')
 end
 
 net = M.net;
-PS = M.PS;
+PS  = M.PS;
 YPS = M.YPS;
 
 fprintf('[PASS] ANN V6 model loaded\n');
@@ -83,16 +83,12 @@ end
 
 D = load(datasetFile);
 
-required = { ...
-    'XTest', ...
-    'YTest'};
+if ~isfield(D,'XTest')
+    error('XTest not found in ANN V6 dataset.');
+end
 
-for k = 1:numel(required)
-
-    if ~isfield(D,required{k})
-        error('Required variable %s not found.',required{k});
-    end
-
+if ~isfield(D,'YTest')
+    error('YTest not found in ANN V6 dataset.');
 end
 
 if size(D.XTest,1) ~= 72
@@ -102,7 +98,7 @@ end
 fprintf('[PASS] 72-feature forecast dataset loaded\n');
 
 %% ============================================================
-% LOAD RAW DATA
+% LOAD RAW INDUSTRIAL DATA
 %% ============================================================
 
 fprintf('Loading raw industrial dataset...\n');
@@ -124,19 +120,27 @@ fprintf('[PASS] Forecast test set contains %d records\n', ...
 % VARIABLES
 %% ============================================================
 
-lastPrediction = NaN;
-lastInputTime = NaT;
-lastTargetTime = NaT;
+lastPrediction  = NaN;
+lastInputTime   = NaT;
+lastTargetTime  = NaT;
 lastCurrentLoad = NaN;
 
 %% ============================================================
-% WINDOW
+% COLORS
+%% ============================================================
+
+bgColor     = [0.96 0.97 0.98];
+panelColor  = [1.00 1.00 1.00];
+headerColor = [0.93 0.95 0.97];
+
+%% ============================================================
+% MAIN WINDOW
 %% ============================================================
 
 fig = uifigure( ...
-    'Name','Industrial AI Load Management System - V4.1', ...
-    'Position',[150 80 920 570], ...
-    'Color',[0.96 0.97 0.98], ...
+    'Name','Industrial AI Load Management System - V6', ...
+    'Position',[120 70 1000 650], ...
+    'Color',bgColor, ...
     'Resize','on');
 
 %% ============================================================
@@ -146,18 +150,19 @@ fig = uifigure( ...
 mainGrid = uigridlayout(fig,[6 12]);
 
 mainGrid.RowHeight = { ...
-    48, ...
-    78, ...
-    215, ...
-    92, ...
-    54, ...
-    28};
+    68, ...      % Header
+    82, ...      % KPI
+    245, ...     % Trend
+    105, ...     % Monitoring
+    55, ...      % Buttons
+    25};         % Footer
 
 mainGrid.ColumnWidth = { ...
-    '1x','1x','1x','1x','1x','1x', ...
-    '1x','1x','1x','1x','1x','1x'};
+    '1x','1x','1x','1x', ...
+    '1x','1x','1x','1x', ...
+    '1x','1x','1x','1x'};
 
-mainGrid.Padding = [12 10 12 8];
+mainGrid.Padding = [14 12 14 10];
 
 mainGrid.RowSpacing = 8;
 mainGrid.ColumnSpacing = 8;
@@ -172,52 +177,82 @@ header.Layout.Row = 1;
 header.Layout.Column = [1 12];
 
 header.BorderType = 'none';
-header.BackgroundColor = [0.96 0.97 0.98];
+header.BackgroundColor = headerColor;
 
 headerGrid = uigridlayout(header,[2 3]);
 
-headerGrid.RowHeight = {28,18};
-headerGrid.ColumnWidth = {'1x',140,170};
+% IMPORTANT:
+% Fixed widths prevent the date and title from being compressed.
 
-headerGrid.Padding = [4 2 4 2];
+headerGrid.RowHeight = {34,24};
+
+headerGrid.ColumnWidth = { ...
+    '1x', ...
+    150, ...
+    190};
+
+headerGrid.Padding = [10 5 10 5];
+
+headerGrid.ColumnSpacing = 8;
+
+%% TITLE
 
 titleLabel = uilabel(headerGrid);
 
-titleLabel.Text = 'INDUSTRIAL AI LOAD MANAGEMENT SYSTEM';
+titleLabel.Text = ...
+    'INDUSTRIAL AI LOAD MANAGEMENT SYSTEM';
 
-titleLabel.FontSize = 16;
+titleLabel.FontSize = 15;
 titleLabel.FontWeight = 'bold';
+
+titleLabel.HorizontalAlignment = 'left';
 
 titleLabel.Layout.Row = 1;
 titleLabel.Layout.Column = 1;
 
+%% SUBTITLE
+
 subtitleLabel = uilabel(headerGrid);
 
 subtitleLabel.Text = ...
-    'ANN V6  |  72 Features  |  15-Minute Ahead Forecast';
+    'ANN V6  |  72 FEATURES  |  15-MINUTE AHEAD FORECAST';
 
 subtitleLabel.FontSize = 9;
+subtitleLabel.FontWeight = 'bold';
+
+subtitleLabel.HorizontalAlignment = 'left';
 
 subtitleLabel.Layout.Row = 2;
 subtitleLabel.Layout.Column = 1;
 
+%% AI STATUS
+
 modelStatus = uilabel(headerGrid);
 
-modelStatus.Text = '● AI ONLINE';
+modelStatus.Text = '●  AI ONLINE';
+
+modelStatus.FontSize = 10;
+modelStatus.FontWeight = 'bold';
 
 modelStatus.HorizontalAlignment = 'center';
-modelStatus.FontWeight = 'bold';
-modelStatus.FontSize = 10;
+modelStatus.VerticalAlignment = 'center';
 
 modelStatus.Layout.Row = [1 2];
 modelStatus.Layout.Column = 2;
 
+%% DATE / TIME
+
 clockLabel = uilabel(headerGrid);
 
-clockLabel.Text = datestr(datetime('now'),'dd-mmm-yyyy HH:MM');
+clockLabel.Text = datestr( ...
+    datetime('now'), ...
+    'dd-mmm-yyyy HH:MM');
 
-clockLabel.HorizontalAlignment = 'right';
-clockLabel.FontSize = 9;
+clockLabel.FontSize = 10;
+clockLabel.FontWeight = 'bold';
+
+clockLabel.HorizontalAlignment = 'center';
+clockLabel.VerticalAlignment = 'center';
 
 clockLabel.Layout.Row = [1 2];
 clockLabel.Layout.Column = 3;
@@ -226,54 +261,41 @@ clockLabel.Layout.Column = 3;
 % KPI CARDS
 %% ============================================================
 
-currentCard = createCard( ...
+currentValue = createCard( ...
     mainGrid, ...
-    1, ...
-    2, ...
+    1,2, ...
     'CURRENT LOAD', ...
     '--- kW');
 
-forecastCard = createCard( ...
+forecastValue = createCard( ...
     mainGrid, ...
-    3, ...
-    4, ...
+    3,4, ...
     'AI FORECAST +15 MIN', ...
     '--- kW');
 
-changeCard = createCard( ...
+changeValue = createCard( ...
     mainGrid, ...
-    5, ...
-    6, ...
+    5,6, ...
     'EXPECTED CHANGE', ...
     '--- kW');
 
-statusCard = createCard( ...
+statusValue = createCard( ...
     mainGrid, ...
-    7, ...
-    8, ...
+    7,8, ...
     'SYSTEM STATUS', ...
     'READY');
 
-alarmCard = createCard( ...
+alarmValue = createCard( ...
     mainGrid, ...
-    9, ...
-    10, ...
+    9,10, ...
     'ALARMS', ...
     '0');
 
-accuracyCard = createCard( ...
+accuracyValue = createCard( ...
     mainGrid, ...
-    11, ...
-    12, ...
+    11,12, ...
     'MODEL ACCURACY', ...
     'R² 0.9962');
-
-currentValue = currentCard.Value;
-forecastValue = forecastCard.Value;
-changeValue = changeCard.Value;
-statusValue = statusCard.Value;
-alarmValue = alarmCard.Value;
-accuracyValue = accuracyCard.Value;
 
 %% ============================================================
 % TREND PANEL
@@ -283,20 +305,23 @@ trendPanel = uipanel(mainGrid);
 
 trendPanel.Title = 'LOAD TREND';
 trendPanel.FontWeight = 'bold';
+trendPanel.FontSize = 10;
+
+trendPanel.BackgroundColor = panelColor;
 
 trendPanel.Layout.Row = 3;
 trendPanel.Layout.Column = [1 8];
 
 trendGrid = uigridlayout(trendPanel,[1 1]);
 
-trendGrid.Padding = [5 5 5 5];
+trendGrid.Padding = [8 8 8 8];
 
 ax = uiaxes(trendGrid);
 
 ax.XGrid = 'on';
 ax.YGrid = 'on';
 
-ax.FontSize = 8;
+ax.FontSize = 9;
 
 xlabel(ax,'Time');
 ylabel(ax,'Load (kW)');
@@ -309,103 +334,126 @@ title(ax,'Recent Industrial Load');
 
 forecastPanel = uipanel(mainGrid);
 
-forecastPanel.Title = '15-MINUTE FORECAST';
+forecastPanel.Title = '15-MINUTE AI FORECAST';
 forecastPanel.FontWeight = 'bold';
+forecastPanel.FontSize = 10;
+
+forecastPanel.BackgroundColor = panelColor;
 
 forecastPanel.Layout.Row = 3;
 forecastPanel.Layout.Column = [9 12];
 
-forecastGrid = uigridlayout( ...
-    forecastPanel,[6 2]);
+forecastGrid = uigridlayout(forecastPanel,[6 2]);
 
 forecastGrid.RowHeight = ...
-    {25,25,25,25,25,25};
+    {30,30,30,30,30,30};
 
 forecastGrid.ColumnWidth = ...
     {105,'1x'};
 
-forecastGrid.Padding = [8 8 8 8];
+forecastGrid.Padding = [10 8 10 8];
 
-addInfoRow( ...
-    forecastGrid,1,'Input Time');
+forecastGrid.RowSpacing = 2;
+
+%% Input Time
+
+addInfoRow(forecastGrid,1,'Input Time');
 
 inputTimeLabel = uilabel(forecastGrid);
 
 inputTimeLabel.Text = '--';
 
+inputTimeLabel.FontSize = 9;
 inputTimeLabel.FontWeight = 'bold';
+
+inputTimeLabel.HorizontalAlignment = 'left';
 
 inputTimeLabel.Layout.Row = 1;
 inputTimeLabel.Layout.Column = 2;
 
-addInfoRow( ...
-    forecastGrid,2,'Target Time');
+%% Target Time
+
+addInfoRow(forecastGrid,2,'Target Time');
 
 targetTimeLabel = uilabel(forecastGrid);
 
 targetTimeLabel.Text = '--';
 
+targetTimeLabel.FontSize = 9;
 targetTimeLabel.FontWeight = 'bold';
+
+targetTimeLabel.HorizontalAlignment = 'left';
 
 targetTimeLabel.Layout.Row = 2;
 targetTimeLabel.Layout.Column = 2;
 
-addInfoRow( ...
-    forecastGrid,3,'Current');
+%% Current
+
+addInfoRow(forecastGrid,3,'Current');
 
 currentForecastLabel = uilabel(forecastGrid);
 
 currentForecastLabel.Text = '-- kW';
 
+currentForecastLabel.FontSize = 9;
 currentForecastLabel.FontWeight = 'bold';
 
 currentForecastLabel.Layout.Row = 3;
 currentForecastLabel.Layout.Column = 2;
 
-addInfoRow( ...
-    forecastGrid,4,'Predicted');
+%% Predicted
+
+addInfoRow(forecastGrid,4,'Predicted');
 
 predictedForecastLabel = uilabel(forecastGrid);
 
 predictedForecastLabel.Text = '-- kW';
 
+predictedForecastLabel.FontSize = 9;
 predictedForecastLabel.FontWeight = 'bold';
 
 predictedForecastLabel.Layout.Row = 4;
 predictedForecastLabel.Layout.Column = 2;
 
-addInfoRow( ...
-    forecastGrid,5,'Change');
+%% Change
+
+addInfoRow(forecastGrid,5,'Change');
 
 forecastChangeLabel = uilabel(forecastGrid);
 
 forecastChangeLabel.Text = '-- kW';
 
+forecastChangeLabel.FontSize = 9;
 forecastChangeLabel.FontWeight = 'bold';
 
 forecastChangeLabel.Layout.Row = 5;
 forecastChangeLabel.Layout.Column = 2;
 
-addInfoRow( ...
-    forecastGrid,6,'Horizon');
+%% Horizon
+
+addInfoRow(forecastGrid,6,'Horizon');
 
 horizonLabel = uilabel(forecastGrid);
 
 horizonLabel.Text = '15 minutes';
 
+horizonLabel.FontSize = 9;
 horizonLabel.FontWeight = 'bold';
 
 horizonLabel.Layout.Row = 6;
 horizonLabel.Layout.Column = 2;
 
 %% ============================================================
-% ELECTRICAL PANEL
+% ELECTRICAL MONITOR
 %% ============================================================
 
 electricalPanel = uipanel(mainGrid);
 
 electricalPanel.Title = 'ELECTRICAL MONITOR';
 electricalPanel.FontWeight = 'bold';
+electricalPanel.FontSize = 9;
+
+electricalPanel.BackgroundColor = panelColor;
 
 electricalPanel.Layout.Row = 4;
 electricalPanel.Layout.Column = [1 4];
@@ -413,73 +461,95 @@ electricalPanel.Layout.Column = [1 4];
 electricalGrid = uigridlayout( ...
     electricalPanel,[2 4]);
 
-electricalGrid.RowHeight = {25,25};
+electricalGrid.RowHeight = {30,30};
 
 electricalGrid.ColumnWidth = ...
     {'1x','1x','1x','1x'};
 
-voltageL1 = createMetric(electricalGrid,1,1,'L1');
-voltageL2 = createMetric(electricalGrid,1,2,'L2');
-voltageL3 = createMetric(electricalGrid,1,3,'L3');
-frequency = createMetric(electricalGrid,1,4,'Hz');
+electricalGrid.Padding = [5 5 5 5];
 
-voltageL1Value = voltageL1.Value;
-voltageL2Value = voltageL2.Value;
-voltageL3Value = voltageL3.Value;
-frequencyValue = frequency.Value;
+voltageL1 = createMetric( ...
+    electricalGrid,1,1,'L1');
+
+voltageL2 = createMetric( ...
+    electricalGrid,1,2,'L2');
+
+voltageL3 = createMetric( ...
+    electricalGrid,1,3,'L3');
+
+frequency = createMetric( ...
+    electricalGrid,1,4,'Hz');
+
+voltageL1Value = voltageL1;
+voltageL2Value = voltageL2;
+voltageL3Value = voltageL3;
+frequencyValue = frequency;
 
 %% ============================================================
-% LOAD CONDITION PANEL
+% LOAD CONDITION
 %% ============================================================
 
 loadPanel = uipanel(mainGrid);
 
 loadPanel.Title = 'LOAD CONDITION';
 loadPanel.FontWeight = 'bold';
+loadPanel.FontSize = 9;
+
+loadPanel.BackgroundColor = panelColor;
 
 loadPanel.Layout.Row = 4;
 loadPanel.Layout.Column = [5 8];
 
 loadGrid = uigridlayout(loadPanel,[2 3]);
 
-loadGrid.RowHeight = {25,25};
+loadGrid.RowHeight = {30,30};
 
-loadGrid.ColumnWidth = {'1x','1x','1x'};
+loadGrid.ColumnWidth = ...
+    {'1x','1x','1x'};
 
-motorValue = createMetric(loadGrid,1,1,'Motor');
-compressorValue = createMetric(loadGrid,1,2,'Compressor');
-pumpValue = createMetric(loadGrid,1,3,'Pump');
+loadGrid.Padding = [5 5 5 5];
 
-motorLabel = motorValue.Value;
-compressorLabel = compressorValue.Value;
-pumpLabel = pumpValue.Value;
+motorLabel = createMetric( ...
+    loadGrid,1,1,'Motor');
+
+compressorLabel = createMetric( ...
+    loadGrid,1,2,'Compressor');
+
+pumpLabel = createMetric( ...
+    loadGrid,1,3,'Pump');
 
 %% ============================================================
-% AI HEALTH PANEL
+% AI MODEL PANEL
 %% ============================================================
 
 aiPanel = uipanel(mainGrid);
 
 aiPanel.Title = 'AI MODEL';
-
 aiPanel.FontWeight = 'bold';
+aiPanel.FontSize = 9;
+
+aiPanel.BackgroundColor = panelColor;
 
 aiPanel.Layout.Row = 4;
 aiPanel.Layout.Column = [9 12];
 
 aiGrid = uigridlayout(aiPanel,[2 3]);
 
-aiGrid.RowHeight = {25,25};
+aiGrid.RowHeight = {30,30};
 
-aiGrid.ColumnWidth = {'1x','1x','1x'};
+aiGrid.ColumnWidth = ...
+    {'1x','1x','1x'};
 
-featureMetric = createMetric(aiGrid,1,1,'Features');
-modelMetric = createMetric(aiGrid,1,2,'Model');
-forecastMetric = createMetric(aiGrid,1,3,'Horizon');
+aiGrid.Padding = [5 5 5 5];
 
-featureLabel = featureMetric.Value;
-modelLabel = modelMetric.Value;
-forecastLabel = forecastMetric.Value;
+featureLabel = createMetric( ...
+    aiGrid,1,1,'Features');
+
+modelLabel = createMetric( ...
+    aiGrid,1,2,'Model');
+
+forecastLabel = createMetric( ...
+    aiGrid,1,3,'Horizon');
 
 featureLabel.Text = '72';
 modelLabel.Text = 'V6';
@@ -497,39 +567,52 @@ buttonGrid.Layout.Column = [1 12];
 buttonGrid.ColumnWidth = ...
     {'1x','1x','1x','1x'};
 
-buttonGrid.Padding = [100 4 100 4];
+buttonGrid.Padding = [120 5 120 5];
+
+buttonGrid.ColumnSpacing = 12;
+
+%% RUN
 
 runButton = uibutton( ...
-    buttonGrid, ...
-    'push');
+    buttonGrid,'push');
 
 runButton.Text = 'RUN FORECAST';
 
+runButton.FontSize = 10;
 runButton.FontWeight = 'bold';
 
 runButton.ButtonPushedFcn = @runForecast;
 
+%% REFRESH
+
 refreshButton = uibutton( ...
-    buttonGrid, ...
-    'push');
+    buttonGrid,'push');
 
 refreshButton.Text = 'REFRESH';
 
+refreshButton.FontSize = 10;
+
 refreshButton.ButtonPushedFcn = @refreshDashboard;
 
+%% SAVE
+
 saveButton = uibutton( ...
-    buttonGrid, ...
-    'push');
+    buttonGrid,'push');
 
 saveButton.Text = 'SAVE RESULT';
 
+saveButton.FontSize = 10;
+
 saveButton.ButtonPushedFcn = @saveResult;
 
+%% CLOSE
+
 exitButton = uibutton( ...
-    buttonGrid, ...
-    'push');
+    buttonGrid,'push');
 
 exitButton.Text = 'CLOSE';
+
+exitButton.FontSize = 10;
 
 exitButton.ButtonPushedFcn = ...
     @(~,~) delete(fig);
@@ -541,7 +624,7 @@ exitButton.ButtonPushedFcn = ...
 footer = uilabel(mainGrid);
 
 footer.Text = ...
-    'Industrial AI Load Management  |  ANN V6  |  15-Minute Forecast  |  Monitoring System';
+    'Industrial AI Load Management  |  ANN V6  |  72 Features  |  15-Minute Forecast';
 
 footer.HorizontalAlignment = 'center';
 
@@ -556,42 +639,52 @@ footer.Layout.Column = [1 12];
 
 updateDashboard();
 
-fprintf('\n[PASS] Dashboard V4.1 initialized\n');
+fprintf('\n[PASS] Dashboard V6 initialized\n');
 fprintf('[PASS] ANN V6 15-minute forecast ready\n');
 
 fprintf('============================================================\n\n');
 
 %% ============================================================
-% CREATE CARD
+% CREATE KPI CARD
+%
+% IMPORTANT:
+% This function returns the VALUE LABEL directly.
+% It does NOT try to create card.Value or card.valueLabel.
 %% ============================================================
 
-    function card = createCard(parent,rowRange,titleText,valueText)
+    function valueLabel = createCard( ...
+            parent,columnStart,columnEnd,titleText,valueText)
 
         card = uipanel(parent);
 
         card.Layout.Row = 2;
-        card.Layout.Column = rowRange;
+
+        card.Layout.Column = ...
+            [columnStart columnEnd];
 
         card.Title = titleText;
 
         card.FontSize = 8;
+
         card.FontWeight = 'bold';
+
+        card.BackgroundColor = panelColor;
 
         cardGrid = uigridlayout(card,[1 1]);
 
-        cardGrid.Padding = [3 3 3 3];
+        cardGrid.Padding = [5 5 5 5];
 
-        value = uilabel(cardGrid);
+        valueLabel = uilabel(cardGrid);
 
-        value.Text = valueText;
+        valueLabel.Text = valueText;
 
-        value.HorizontalAlignment = 'center';
+        valueLabel.HorizontalAlignment = 'center';
 
-        value.FontSize = 14;
+        valueLabel.VerticalAlignment = 'center';
 
-        value.FontWeight = 'bold';
+        valueLabel.FontSize = 15;
 
-        card.Value = value;
+        valueLabel.FontWeight = 'bold';
 
     end
 
@@ -605,7 +698,9 @@ fprintf('============================================================\n\n');
 
         label.Text = textValue;
 
-        label.FontSize = 8;
+        label.FontSize = 9;
+
+        label.FontWeight = 'bold';
 
         label.Layout.Row = row;
 
@@ -615,36 +710,42 @@ fprintf('============================================================\n\n');
 
 %% ============================================================
 % CREATE METRIC
+%
+% Returns the VALUE LABEL directly.
 %% ============================================================
 
-    function metric = createMetric(parent,row,col,textValue)
+    function valueLabel = createMetric( ...
+            parent,row,col,textValue)
 
-        metric = uilabel(parent);
+        label = uilabel(parent);
 
-        metric.Text = textValue;
+        label.Text = textValue;
 
-        metric.HorizontalAlignment = 'center';
+        label.HorizontalAlignment = 'center';
 
-        metric.FontSize = 9;
+        label.FontSize = 8;
 
-        metric.FontWeight = 'bold';
+        label.FontWeight = 'bold';
 
-        metric.Layout.Row = row;
-        metric.Layout.Column = col;
+        label.Layout.Row = row;
 
-        metric.Value = uilabel(parent);
+        label.Layout.Column = col;
 
-        metric.Value.Text = '---';
+        valueLabel = uilabel(parent);
 
-        metric.Value.HorizontalAlignment = 'center';
+        valueLabel.Text = '---';
 
-        metric.Value.FontSize = 9;
+        valueLabel.HorizontalAlignment = 'center';
 
-        metric.Value.FontWeight = 'bold';
+        valueLabel.VerticalAlignment = 'center';
 
-        metric.Value.Layout.Row = row+1;
+        valueLabel.FontSize = 9;
 
-        metric.Value.Layout.Column = col;
+        valueLabel.FontWeight = 'bold';
+
+        valueLabel.Layout.Row = row + 1;
+
+        valueLabel.Layout.Column = col;
 
     end
 
@@ -656,7 +757,7 @@ fprintf('============================================================\n\n');
 
         idx = height(data);
 
-        currentLoad = data.activePower(idx);
+        currentLoad = double(data.activePower(idx));
 
         currentTime = data.time(idx);
 
@@ -665,31 +766,53 @@ fprintf('============================================================\n\n');
         currentValue.Text = ...
             sprintf('%.2f kW',currentLoad);
 
-        %% Electrical
+        %% Electrical parameters
 
-        if ismember('voltageL1',data.Properties.VariableNames)
+        if ismember( ...
+                'voltageL1', ...
+                data.Properties.VariableNames)
+
             voltageL1Value.Text = ...
-                sprintf('%.1f V',data.voltageL1(idx));
+                sprintf('%.1f V', ...
+                data.voltageL1(idx));
+
         end
 
-        if ismember('voltageL2',data.Properties.VariableNames)
+        if ismember( ...
+                'voltageL2', ...
+                data.Properties.VariableNames)
+
             voltageL2Value.Text = ...
-                sprintf('%.1f V',data.voltageL2(idx));
+                sprintf('%.1f V', ...
+                data.voltageL2(idx));
+
         end
 
-        if ismember('voltageL3',data.Properties.VariableNames)
+        if ismember( ...
+                'voltageL3', ...
+                data.Properties.VariableNames)
+
             voltageL3Value.Text = ...
-                sprintf('%.1f V',data.voltageL3(idx));
+                sprintf('%.1f V', ...
+                data.voltageL3(idx));
+
         end
 
-        if ismember('frequency',data.Properties.VariableNames)
+        if ismember( ...
+                'frequency', ...
+                data.Properties.VariableNames)
+
             frequencyValue.Text = ...
-                sprintf('%.2f',data.frequency(idx));
+                sprintf('%.2f Hz', ...
+                data.frequency(idx));
+
         end
 
         %% Machine loads
 
-        if ismember('Motor_Line_1_kW',data.Properties.VariableNames)
+        if ismember( ...
+                'Motor_Line_1_kW', ...
+                data.Properties.VariableNames)
 
             motorLabel.Text = ...
                 sprintf('%.1f kW', ...
@@ -697,7 +820,9 @@ fprintf('============================================================\n\n');
 
         end
 
-        if ismember('Compressor_1_kW',data.Properties.VariableNames)
+        if ismember( ...
+                'Compressor_1_kW', ...
+                data.Properties.VariableNames)
 
             compressorLabel.Text = ...
                 sprintf('%.1f kW', ...
@@ -705,7 +830,9 @@ fprintf('============================================================\n\n');
 
         end
 
-        if ismember('Pump_1_kW',data.Properties.VariableNames)
+        if ismember( ...
+                'Pump_1_kW', ...
+                data.Properties.VariableNames)
 
             pumpLabel.Text = ...
                 sprintf('%.1f kW', ...
@@ -716,17 +843,21 @@ fprintf('============================================================\n\n');
         %% Forecast information
 
         inputTimeLabel.Text = ...
-            datestr(currentTime,'dd-mmm HH:MM');
+            datestr(currentTime, ...
+            'dd-mmm-yyyy HH:MM');
 
         targetTimeLabel.Text = ...
-            datestr(currentTime + minutes(15),'dd-mmm HH:MM');
+            datestr( ...
+            currentTime + minutes(15), ...
+            'dd-mmm-yyyy HH:MM');
 
         currentForecastLabel.Text = ...
             sprintf('%.2f kW',currentLoad);
 
         %% Trend
 
-        startIdx = max(1,height(data)-95);
+        startIdx = ...
+            max(1,height(data)-95);
 
         cla(ax);
 
@@ -741,10 +872,15 @@ fprintf('============================================================\n\n');
         title(ax,'Recent Industrial Load');
 
         xlabel(ax,'Time');
-        ylabel(ax,'kW');
+
+        ylabel(ax,'Load (kW)');
+
+        %% Clock
 
         clockLabel.Text = ...
-            datestr(datetime('now'),'dd-mmm-yyyy HH:MM');
+            datestr( ...
+            datetime('now'), ...
+            'dd-mmm-yyyy HH:MM');
 
         statusValue.Text = 'READY';
 
@@ -769,15 +905,19 @@ fprintf('============================================================\n\n');
 
             %% ANN prediction
 
-            predictionNorm = net(XNorm);
+            predictionNorm = ...
+                net(XNorm);
 
             %% Reverse normalization
 
             predictedLoad = ...
-                mapminmax('reverse', ...
-                predictionNorm,YPS);
+                mapminmax( ...
+                'reverse', ...
+                predictionNorm, ...
+                YPS);
 
-            predictedLoad = double(predictedLoad(1));
+            predictedLoad = ...
+                double(predictedLoad(1));
 
             %% Current sample
 
@@ -786,7 +926,8 @@ fprintf('============================================================\n\n');
             currentLoad = ...
                 double(data.activePower(idx));
 
-            currentTime = data.time(idx);
+            currentTime = ...
+                data.time(idx);
 
             targetTime = ...
                 currentTime + minutes(15);
@@ -797,8 +938,11 @@ fprintf('============================================================\n\n');
             %% Store
 
             lastPrediction = predictedLoad;
+
             lastInputTime = currentTime;
+
             lastTargetTime = targetTime;
+
             lastCurrentLoad = currentLoad;
 
             %% KPI
@@ -841,10 +985,14 @@ fprintf('============================================================\n\n');
             %% Forecast information
 
             inputTimeLabel.Text = ...
-                datestr(currentTime,'dd-mmm HH:MM');
+                datestr( ...
+                currentTime, ...
+                'dd-mmm-yyyy HH:MM');
 
             targetTimeLabel.Text = ...
-                datestr(targetTime,'dd-mmm HH:MM');
+                datestr( ...
+                targetTime, ...
+                'dd-mmm-yyyy HH:MM');
 
             currentForecastLabel.Text = ...
                 sprintf('%.2f kW',currentLoad);
@@ -855,9 +1003,10 @@ fprintf('============================================================\n\n');
             forecastChangeLabel.Text = ...
                 sprintf('%+.2f kW',loadChange);
 
-            %% Plot
+            %% Trend
 
-            startIdx = max(1,height(data)-95);
+            startIdx = ...
+                max(1,height(data)-95);
 
             cla(ax);
 
@@ -892,15 +1041,12 @@ fprintf('============================================================\n\n');
             title(ax,'15-Minute AI Forecast');
 
             xlabel(ax,'Time');
+
             ylabel(ax,'Load (kW)');
 
             %% Alarm
 
-            if predictedLoad >= 500
-
-                alarmValue.Text = '1';
-
-            elseif predictedLoad >= 450
+            if predictedLoad >= 450
 
                 alarmValue.Text = '1';
 
@@ -910,26 +1056,47 @@ fprintf('============================================================\n\n');
 
             end
 
-            %% Console
+            %% Console output
 
             fprintf('\n');
-            fprintf('ANN V6 FORECAST EXECUTED\n');
-            fprintf('Input time  : %s\n', ...
-                datestr(currentTime));
+            fprintf('------------------------------------------------------------\n');
+            fprintf('             ANN V6 FORECAST EXECUTED\n');
+            fprintf('------------------------------------------------------------\n');
 
-            fprintf('Target time : %s\n', ...
-                datestr(targetTime));
+            fprintf( ...
+                'Input time  : %s\n', ...
+                datestr( ...
+                currentTime, ...
+                'dd-mmm-yyyy HH:MM:SS'));
 
-            fprintf('Current     : %.2f kW\n', ...
+            fprintf( ...
+                'Target time : %s\n', ...
+                datestr( ...
+                targetTime, ...
+                'dd-mmm-yyyy HH:MM:SS'));
+
+            fprintf( ...
+                'Current     : %.2f kW\n', ...
                 currentLoad);
 
-            fprintf('Predicted   : %.2f kW\n', ...
+            fprintf( ...
+                'Predicted   : %.2f kW\n', ...
                 predictedLoad);
 
-            fprintf('Change      : %+.2f kW\n', ...
+            fprintf( ...
+                'Change      : %+.2f kW\n', ...
                 loadChange);
 
-            fprintf('\n');
+            fprintf( ...
+                'Status      : %s\n', ...
+                statusText);
+
+            fprintf( ...
+                'Alarm       : %s\n', ...
+                alarmValue.Text);
+
+            fprintf( ...
+                '------------------------------------------------------------\n');
 
         catch ME
 
@@ -943,7 +1110,7 @@ fprintf('============================================================\n\n');
     end
 
 %% ============================================================
-% REFRESH
+% REFRESH DASHBOARD
 %% ============================================================
 
     function refreshDashboard(~,~)
@@ -956,10 +1123,8 @@ fprintf('============================================================\n\n');
 
             updateDashboard();
 
-            uialert( ...
-                fig, ...
-                'Dashboard refreshed successfully.', ...
-                'Refresh');
+            fprintf( ...
+                '[PASS] Dashboard data refreshed\n');
 
         catch ME
 
@@ -993,7 +1158,9 @@ fprintf('============================================================\n\n');
             fullfile(projectRoot,'results');
 
         if ~exist(resultsFolder,'dir')
+
             mkdir(resultsFolder);
+
         end
 
         saveFile = fullfile( ...
@@ -1030,6 +1197,10 @@ fprintf('============================================================\n\n');
                 saveFile);
 
         end
+
+        fprintf( ...
+            '[PASS] Forecast result saved to:\n%s\n', ...
+            saveFile);
 
         uialert( ...
             fig, ...
