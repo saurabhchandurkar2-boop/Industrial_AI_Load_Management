@@ -57,6 +57,26 @@ The final **ANN V6 Forecast** model achieved strong predictive performance on th
 
 The ANN V6 model provides a high-accuracy forecasting foundation for predictive industrial load management.
 
+### ANN V6 Forecast Results
+
+#### Actual vs Predicted Load
+
+<p align="center">
+  <img src="results/ann_v6_forecast_training/ann_v6_forecast_actual_vs_predicted.png" width="800">
+</p>
+
+#### Prediction Error Distribution
+
+<p align="center">
+  <img src="results/ann_v6_forecast_training/ann_v6_forecast_error_distribution.png" width="650">
+</p>
+
+#### Final Performance Test
+
+<p align="center">
+  <img src="results/ann_v6_forecast_performance_test/ann_v6_forecast_performance_test.png" width="800">
+</p>
+
 ---
 
 # System Architecture
