@@ -101,8 +101,8 @@ g = uigridlayout(tabOverview,[3 1],'RowHeight',{112,'1x',48},'ColumnWidth',{'1x'
 kg = uigridlayout(g,[1 5],'ColumnWidth',repmat({'1x'},1,5),'RowHeight',{'1x'}, ...
     'Padding',[0 0 0 0],'ColumnSpacing',18,'BackgroundColor',C.bg);
 kg.Layout.Row = 1;
-kpiCard(kg,1,'Test MAE',D.kpiMAE,'kW, ANN V6',C.cyan,26,C);
-kpiCard(kg,2,'Test R2',D.kpiR2,'ANN V6, 15 min ahead',C.cyan,26,C);
+kpiCard(kg,1,'Test MAE',D.kpiMAE,['kW, ' D.modelName],C.cyan,26,C);
+kpiCard(kg,2,'Test R2',D.kpiR2,[D.modelName ', 15 min ahead'],C.cyan,26,C);
 kpiCard(kg,3,'Best avg error',D.kpiBest,D.kpiBestSub,C.green,16,C);
 kpiCard(kg,4,'Best peak recall',D.kpiPeak,D.kpiPeakSub,C.orange,15,C);
 kpiCard(kg,5,'Horizon','15 min','one step ahead',C.text,26,C);
@@ -295,7 +295,7 @@ end
         hold(axTrend,'off');
         legend(axTrend,'show','TextColor',C.text,'Color',C.panel,'EdgeColor',C.grid, ...
             'Location','northoutside','Orientation','horizontal');
-        styleAx(axTrend,'ANN V6 forecast vs actual plant load',C);
+        styleAx(axTrend,[D.modelName ' forecast vs actual plant load'],C);
         ylabel(axTrend,'Active power (kW)','Color',C.muted);
         axis(axTrend,'tight');
     end
@@ -351,7 +351,7 @@ end
 
 function D = loadResults(root)
 rf = fullfile(root,'results');
-D = struct('hasPred',false,'hasTime',false,'x',[],'time',[],'actual',[],'pred',[], ...
+D = struct('modelName','ANN V6','hasPred',false,'hasTime',false,'x',[],'time',[],'actual',[],'pred',[], ...
     'err',[],'thr',NaN,'kpiMAE','n/a','kpiR2','n/a','kpiBest','n/a','kpiBestSub','run benchmark', ...
     'kpiPeak','n/a','kpiPeakSub','run peak test','cmp',[],'peak',[], ...
     'cmpInsight','Run benchmark_walkforward to compare ANN V6 with baselines.', ...
@@ -360,6 +360,9 @@ D = struct('hasPred',false,'hasTime',false,'x',[],'time',[],'actual',[],'pred',[
 
 % --- test predictions ---
 f = fullfile(rf,'ann_v6_forecast_training','ann_v6_forecast_test_predictions.csv');
+% a trained hybrid model (train_hybrid_v6) takes priority over plain ANN V6
+fh = fullfile(rf,'hybrid_v6','hybrid_v6_test_predictions.csv');
+if isfile(fh), f = fh; D.modelName = 'Hybrid'; end
 if isfile(f)
     T = readtable(f);
     vn = T.Properties.VariableNames;
@@ -384,7 +387,7 @@ end
 
 % --- training summary overrides KPIs with the stored test figures ---
 f = fullfile(rf,'ann_v6_forecast_training','ann_v6_forecast_training_summary.csv');
-if isfile(f)
+if isfile(f) && strcmp(D.modelName,'ANN V6')
     try
         S = readtable(f);
         r = strcmpi(strtrim(string(S.Dataset)),'Testing');
