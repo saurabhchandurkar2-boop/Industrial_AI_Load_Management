@@ -31,3 +31,5 @@ temp/
 tmp/
 
 matlab/industrial_ai_dashboard_v4_backup.m
+# Keep the small benchmark result tables used by the dashboard
+!results/benchmark_walkforward/*.csv

@@ -79,6 +79,55 @@ The ANN V6 model provides a high-accuracy forecasting foundation for predictive 
 
 ---
 
+# Quick Start (fresh clone)
+
+```matlab
+setup_project                 % creates folders, generates data, builds V6 dataset, trains V6
+benchmark_walkforward         % ANN V6 vs baselines, 5-fold walk-forward, 5 seeds
+run_complete_project          % launch the integrated system
+industrial_ai_dashboard_pro   % modern results dashboard (forecast, model comparison, peak alerts, errors)
+```
+
+`data/` and `models/` are git-ignored, so `setup_project` regenerates them
+(the simulator is seeded, `rng(42)`). No MATLAB? `python python/benchmark_baselines.py`
+runs an independent NumPy/scikit-learn version of the benchmark.
+
+---
+
+# How Good Is V6, Really? (Benchmark Notes)
+
+The headline V6 numbers come from one chronological 70/15/15 split of one
+simulated year, so the test set is only the last ~2 months. `matlab/evaluation/benchmark_walkforward.m`
+re-scores the model with expanding-window validation and compares it to simple baselines
+(persistence, seasonal-naive, weekday x time-slot mean, ridge).
+
+An indicative run of the Python version (before the hybrid models were added) on data from the same simulator
+(`results/benchmark_walkforward/python_walkforward_summary.csv`) found that a
+**weekday x time-of-day lookup table already reaches MAE ~8.5 kW and R2 ~0.996**,
+which is the same level as the reported V6 result. On simulated data
+with a fixed shift schedule this is expected, and it means R2 alone does not show the ANN
+learning anything beyond the schedule. Run `benchmark_walkforward` to see how V6 compares.
+
+Adding a **hybrid** (weekday x time lookup + a model of the residual) lowered MAE from 8.5
+to ~7.8 kW (std over folds 0.3, versus ~14 for a plain ANN). It did *not* improve peak recall
+(0.57 -> 0.2-0.3): models trained on squared error shrink toward the mean, so peaks need their
+own treatment (lower alert threshold or quantile model).
+
+`python/peak_alerting.py` tests peak detection directly (peak = top 10% of load). A 90th-percentile
+(quantile) hybrid catches ~97% of peaks but raises ~15 false alarms/day; a tuned-margin slot mean
+catches ~82% with ~10/day. Precision stays near 0.3 for every model because the simulator's
+random noise decides which individual intervals cross the limit, so choose the operating point by
+the cost of a missed peak versus a false alarm.
+
+Known caveats:
+- Data is simulated; real plants have breakdowns, holidays, and drifting behaviour.
+- Feature columns 3-8 (the six machine kW readings at time T) sum to the plant load at T,
+  so the model sees the current load even though the `lag` features start at T-15 min.
+- Peak-event recall/precision are reported alongside MAE/RMSE, since peak management
+  cares about exceeding a limit, not average error.
+
+---
+
 # System Architecture
 
 ```text
