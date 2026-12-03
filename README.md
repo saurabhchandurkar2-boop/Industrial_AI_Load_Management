@@ -84,9 +84,7 @@ It re-creates the simulator with its own random stream, so its numbers differ sl
 
 `industrial_ai_dashboard_pro` is a dark-theme results dashboard with four tabs: **Overview** (KPIs and forecast against actual with the peak threshold and missed peaks), **Model Comparison**, **Peak Alerts** and **Error Analysis**. It reads saved result files, so it opens instantly, and it shows the hybrid model automatically once `train_hybrid_v6` has run.
 
-<!-- Add a screenshot: save it as docs/images/dashboard_overview.png, then uncomment
 <p align="center"><img src="docs/images/dashboard_overview.png" width="900"></p>
--->
 
 ---
 

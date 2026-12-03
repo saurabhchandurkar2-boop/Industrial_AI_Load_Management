@@ -96,7 +96,7 @@ foot.Layout.Row = 4;
 
 %% ================= OVERVIEW =================
 g = uigridlayout(tabOverview,[3 1],'RowHeight',{112,'1x',48},'ColumnWidth',{'1x'}, ...
-    'Padding',[8 14 8 12],'RowSpacing',18,'BackgroundColor',C.bg);
+    'Padding',[8 14 26 12],'RowSpacing',18,'BackgroundColor',C.bg);
 
 kg = uigridlayout(g,[1 5],'ColumnWidth',repmat({'1x'},1,5),'RowHeight',{'1x'}, ...
     'Padding',[0 0 0 0],'ColumnSpacing',18,'BackgroundColor',C.bg);
@@ -129,8 +129,8 @@ refreshTrend();
 selectTab(1);
 
 %% ================= MODEL COMPARISON =================
-g = uigridlayout(tabCompare,[2 2],'RowHeight',{'1x',46},'ColumnWidth',{'1x','1x'}, ...
-    'Padding',[8 14 8 12],'RowSpacing',18,'ColumnSpacing',18,'BackgroundColor',C.bg);
+g = uigridlayout(tabCompare,[2 2],'RowHeight',{'1x',64},'ColumnWidth',{'1x','1x'}, ...
+    'Padding',[8 14 26 12],'RowSpacing',18,'ColumnSpacing',18,'BackgroundColor',C.bg);
 axCmp = uiaxes(g); axCmp.Layout.Row = 1; axCmp.Layout.Column = 1;
 if isempty(D.cmp)
     emptyNote(axCmp,'No benchmark yet - run benchmark_walkforward',C);
@@ -146,34 +146,50 @@ else
     end
     b = barh(axCmp,1:n,mae(o),0.62);
     b.FaceColor = 'flat'; b.CData = col(o,:); b.EdgeColor = 'none'; b.BaseValue = 1;
-    axCmp.YTick = 1:n; axCmp.YTickLabel = names(o);
+    axCmp.YTick = 1:n; axCmp.YTickLabel = cellfun(@prettyName,names(o),'UniformOutput',false);
     axCmp.XScale = 'log'; axCmp.XLim = [1 max(mae)*1.6];
     text(axCmp,mae(o)*1.06,(1:n)',compose('%.1f',mae(o)),'Color',C.text, ...
         'VerticalAlignment','middle','FontSize',11);
-    styleAx(axCmp,'Mean absolute error, kW (lower is better, log scale)',C);
+    styleAx(axCmp,'MAE in kW (lower is better)',C);
     xlabel(axCmp,'MAE (kW)','Color',C.muted);
 end
-tbl = uitable(g,'RowName',{},'FontSize',12,'BackgroundColor',[C.panel; C.panel2], ...
-    'ForegroundColor',C.text);
-tbl.Layout.Row = 1; tbl.Layout.Column = 2;
-if ~isempty(D.cmp)
-    c = D.cmp;
-    cells = cell(height(c),6);
-    for k = 1:height(c)
-        cells(k,:) = {c.Model{k}, round(c.MAE_mean(k),2), round(c.RMSE_mean(k),2), ...
-            round(c.R2_mean(k),4), round(c.PeakRecall_mean(k),2), round(c.SkillVsPersistence(k),2)};
+if isempty(D.cmp)
+    tg2 = uigridlayout(g,[1 1],'BackgroundColor',C.panel);
+    uilabel(tg2,'Text','No benchmark yet - run benchmark_walkforward', ...
+        'FontColor',C.muted,'HorizontalAlignment','center');
+else
+    c = D.cmp; nr = height(c);
+    tg2 = uigridlayout(g,[nr+1 6],'RowHeight',repmat({30},1,nr+1), ...
+        'ColumnWidth',{'2.6x','0.9x','0.9x','1.1x','1x','0.9x'},'Padding',[10 10 10 10], ...
+        'RowSpacing',2,'ColumnSpacing',4,'BackgroundColor',C.panel);
+    hdrs = {'Model','MAE','RMSE','R2','Recall','Skill'};
+    al = {'left','right','right','right','right','right'};
+    for j = 1:6
+        cellLbl = uilabel(tg2,'Text',hdrs{j},'FontWeight','bold','FontSize',11, ...
+            'FontColor',C.muted,'BackgroundColor',C.panel2,'HorizontalAlignment',al{j});
+        cellLbl.Layout.Row = 1; cellLbl.Layout.Column = j;
     end
-    tbl.Data = cells;
-    tbl.ColumnName = {'Model','MAE','RMSE','R2','Peak recall','Skill vs persistence'};
-    tbl.ColumnWidth = {200,50,55,60,80,'auto'};
+    for k = 1:nr
+        if mod(k,2) == 1, rowBg = C.panel; else, rowBg = C.panel2; end
+        if k == 1, rowFg = C.green; else, rowFg = C.text; end
+        vals = {prettyName(c.Model{k}), sprintf('%.2f',c.MAE_mean(k)), ...
+            sprintf('%.2f',c.RMSE_mean(k)), sprintf('%.4f',c.R2_mean(k)), ...
+            sprintf('%.2f',c.PeakRecall_mean(k)), sprintf('%.2f',c.SkillVsPersistence(k))};
+        for j = 1:6
+            cellLbl = uilabel(tg2,'Text',vals{j},'FontSize',11,'FontColor',rowFg, ...
+                'BackgroundColor',rowBg,'HorizontalAlignment',al{j});
+            cellLbl.Layout.Row = k+1; cellLbl.Layout.Column = j;
+        end
+    end
 end
-note = uilabel(g,'Text',D.cmpInsight,'WordWrap','on','FontSize',12,'FontColor',C.text, ...
+tg2.Layout.Row = 1; tg2.Layout.Column = 2;
+note = uilabel(g,'Text',wrapText(D.cmpInsight,100),'WordWrap','on','FontSize',12,'FontColor',C.text, ...
     'BackgroundColor',C.panel);
 note.Layout.Row = 2; note.Layout.Column = [1 2];
 
 %% ================= PEAK ALERTS =================
-g = uigridlayout(tabPeaks,[2 2],'RowHeight',{'1x',60},'ColumnWidth',{'1.4x','1x'}, ...
-    'Padding',[8 14 8 12],'RowSpacing',18,'ColumnSpacing',18,'BackgroundColor',C.bg);
+g = uigridlayout(tabPeaks,[2 2],'RowHeight',{'1x',64},'ColumnWidth',{'1.4x','1x'}, ...
+    'Padding',[8 14 26 12],'RowSpacing',18,'ColumnSpacing',18,'BackgroundColor',C.bg);
 ax1 = uiaxes(g); ax1.Layout.Row = 1; ax1.Layout.Column = 1;
 ax2 = uiaxes(g); ax2.Layout.Row = 1; ax2.Layout.Column = 2;
 if isempty(D.peak)
@@ -194,13 +210,13 @@ else
     ax2.XTick = 1:n; ax2.XTickLabel = P.Model; ax2.XTickLabelRotation = 18;
     styleAx(ax2,'False alarms per day',C);
 end
-note = uilabel(g,'Text',D.peakInsight,'WordWrap','on','FontSize',12,'FontColor',C.text, ...
+note = uilabel(g,'Text',wrapText(D.peakInsight,100),'WordWrap','on','FontSize',12,'FontColor',C.text, ...
     'BackgroundColor',C.panel);
 note.Layout.Row = 2; note.Layout.Column = [1 2];
 
 %% ================= ERROR ANALYSIS =================
 g = uigridlayout(tabErrors,[1 3],'RowHeight',{'1x'},'ColumnWidth',{'1x','1x','1x'}, ...
-    'Padding',[8 14 8 12],'ColumnSpacing',18,'BackgroundColor',C.bg);
+    'Padding',[8 14 26 12],'ColumnSpacing',18,'BackgroundColor',C.bg);
 axA = uiaxes(g); axA.Layout.Column = 1;
 axB = uiaxes(g); axB.Layout.Column = 2;
 axC = uiaxes(g); axC.Layout.Column = 3;
@@ -460,4 +476,29 @@ function t = shortName(name)
 t = strrep(name,'Hybrid: slot mean + ','Hybrid+');
 t = strrep(t,' residual','');
 t = strrep(t,'Slot mean (weekday x time)','Weekday x time lookup');
+end
+
+function t = prettyName(name)
+t = strrep(name,'Hybrid: slot mean + ','Hybrid + ');
+t = strrep(t,' residual','');
+t = strrep(t,'Slot mean (weekday x time)','Weekday x time lookup');
+t = strrep(t,'Persistence (load at T)','Persistence');
+end
+
+function lines = wrapText(txt,w)
+words = strsplit(char(txt),' ');
+lines = {}; cur = '';
+for i = 1:numel(words)
+    if isempty(cur)
+        cand = words{i};
+    else
+        cand = [cur ' ' words{i}];
+    end
+    if numel(cand) > w && ~isempty(cur)
+        lines{end+1} = cur; cur = words{i}; %#ok<AGROW>
+    else
+        cur = cand;
+    end
+end
+if ~isempty(cur), lines{end+1} = cur; end
 end
