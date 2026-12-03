@@ -20,7 +20,7 @@ D = loadResults(projectRoot);
 C = palette();
 
 if D.hasPred, statusText = 'RESULTS LOADED'; statusColor = C.green;
-else,         statusText = 'NO RESULTS - RUN setup_project'; statusColor = C.red;
+else,         statusText = 'NO RESULTS'; statusColor = C.red;
 end
 
 % Size from the screen and keep the title bar (minimise / close / drag) visible:
@@ -103,15 +103,15 @@ kg = uigridlayout(g,[1 5],'ColumnWidth',repmat({'1x'},1,5),'RowHeight',{'1x'}, .
 kg.Layout.Row = 1;
 kpiCard(kg,1,'Test MAE',D.kpiMAE,['kW, ' D.modelName],C.cyan,26,C);
 kpiCard(kg,2,'Test R2',D.kpiR2,[D.modelName ', 15 min ahead'],C.cyan,26,C);
-kpiCard(kg,3,'Best avg error',D.kpiBest,D.kpiBestSub,C.green,16,C);
+kpiCard(kg,3,'Best avg error',D.kpiBest,D.kpiBestSub,C.green,14,C);
 kpiCard(kg,4,'Best peak recall',D.kpiPeak,D.kpiPeakSub,C.orange,15,C);
 kpiCard(kg,5,'Horizon','15 min','one step ahead',C.text,26,C);
 
 axTrend = uiaxes(g);
 axTrend.Layout.Row = 2;
 
-cg = uigridlayout(g,[1 4],'ColumnWidth',{90,'1x',70,120},'RowHeight',{'1x'}, ...
-    'Padding',[8 0 8 0],'ColumnSpacing',12,'BackgroundColor',C.bg);
+cg = uigridlayout(g,[1 4],'ColumnWidth',{100,'1x',80,120},'RowHeight',{'1x'}, ...
+    'Padding',[8 0 8 0],'ColumnSpacing',30,'BackgroundColor',C.bg);
 cg.Layout.Row = 3;
 lbl = uilabel(cg,'Text','Window start','FontColor',C.muted); lbl.Layout.Column = 1;
 sld = uislider(cg,'Limits',[0 100],'Value',0,'MajorTicks',[],'MinorTicks',[]);
@@ -335,7 +335,7 @@ try, ax.BackgroundColor = C.panel; catch, end
 ax.XTick = []; ax.YTick = []; ax.XColor = 'none'; ax.YColor = 'none';
 if ~isempty(msg)
     text(ax,0.5,0.5,msg,'Units','normalized','HorizontalAlignment','center', ...
-        'Color',C.muted,'FontSize',14);
+        'Color',C.muted,'FontSize',14,'Interpreter','none');
 end
 end
 
@@ -457,7 +457,7 @@ D.footer = 'Simulated plant data (seeded). Forecast = load at T+15 min.   Indust
 end
 
 function t = shortName(name)
-t = strrep(name,'Hybrid: slot mean + ','Hybrid + ');
+t = strrep(name,'Hybrid: slot mean + ','Hybrid+');
 t = strrep(t,' residual','');
 t = strrep(t,'Slot mean (weekday x time)','Weekday x time lookup');
 end
