@@ -3,7 +3,7 @@ function industrial_ai_master_controller
 % INDUSTRIAL AI LOAD MANAGEMENT SYSTEM
 % MASTER CONTROLLER
 %
-% ANN V4 | 47 FEATURES
+% Hybrid V6 forecaster | 72 FEATURES
 % Dashboard V5
 % Alert Decision Engine
 % Predictive Peak Management V2
@@ -20,7 +20,7 @@ clc;
 projectRoot = fileparts(fileparts(mfilename('fullpath')));
 
 modelFile = fullfile( ...
-    projectRoot,'models','industrial_load_ann_v4.mat');
+    projectRoot,'models','industrial_load_hybrid_v6.mat');
 
 dataFile = fullfile( ...
     projectRoot,'data','simulated', ...
@@ -45,7 +45,7 @@ end
 
 if ~isfile(modelFile)
 
-    error('ANN V4 model not found:\n%s',modelFile);
+    error('Hybrid V6 model not found. Run train_hybrid_v6 first:\n%s',modelFile);
 
 end
 
@@ -63,15 +63,13 @@ fprintf('============================================================\n');
 fprintf('       INDUSTRIAL AI MASTER CONTROLLER\n');
 fprintf('============================================================\n');
 
-fprintf('Loading ANN V4 model...\n');
+fprintf('Loading Hybrid V6 model...\n');
 
 modelData = load(modelFile);
 
-net = modelData.net;
-PS = modelData.PS;
-YPS = modelData.YPS;
+hybridModel = modelData.model;
 
-fprintf('ANN V4 loaded successfully.\n');
+fprintf('Hybrid V6 loaded successfully.\n');
 
 %% ============================================================
 % LOAD DATA
@@ -84,6 +82,9 @@ data = readtable(dataFile);
 data = sortrows(data,'time');
 
 fprintf('Dataset loaded: %d records.\n',height(data));
+
+fprintf('Building 72 forecast features...\n');
+Xall = build_v6_features(data);
 
 %% ============================================================
 % LIMITS
@@ -147,7 +148,7 @@ uilabel(mainPanel, ...
     'HorizontalAlignment','center');
 
 uilabel(mainPanel, ...
-    'Text','ANN V4  |  LOAD PREDICTION  |  ALARM ANALYSIS  |  PEAK MANAGEMENT', ...
+    'Text','HYBRID V6  |  LOAD PREDICTION  |  ALARM ANALYSIS  |  PEAK MANAGEMENT', ...
     'Position',[200 590 600 18], ...
     'FontSize',9, ...
     'HorizontalAlignment','center');
@@ -243,7 +244,7 @@ uilabel(monitorPanel, ...
     'Position',[15 170 100 20]);
 
 uilabel(monitorPanel, ...
-    'Text','ANN V4', ...
+    'Text','Hybrid V6', ...
     'Position',[120 170 180 20], ...
     'FontWeight','bold');
 
@@ -252,7 +253,7 @@ uilabel(monitorPanel, ...
     'Position',[15 140 100 20]);
 
 uilabel(monitorPanel, ...
-    'Text','47', ...
+    'Text','72', ...
     'Position',[120 140 180 20], ...
     'FontWeight','bold');
 
@@ -443,7 +444,7 @@ uibutton(controlPanel, ...
 %% ============================================================
 
 uilabel(mainPanel, ...
-    'Text','Industrial AI Load Management System  |  Master Controller  |  ANN V4  |  47 Features', ...
+    'Text','Industrial AI Load Management System  |  Master Controller  |  Hybrid V6  |  72 Features', ...
     'Position',[170 20 660 20], ...
     'FontSize',8, ...
     'HorizontalAlignment','center');
@@ -648,234 +649,13 @@ updateSystem;
             data.voltageL3(idx)];
 
         %% ====================================================
-        % ANN FEATURES
-        %% ====================================================
-
-        temperature = data.temperature(idx);
-
-        productionLoad = data.productionLoad(idx);
-
-        motor1 = data.Motor_Line_1_kW(idx);
-
-        motor2 = data.Motor_Line_2_kW(idx);
-
-        compressor = data.Compressor_1_kW(idx);
-
-        pump = data.Pump_1_kW(idx);
-
-        hvac = data.HVAC_System_kW(idx);
-
-        lighting = data.Lighting_System_kW(idx);
-
-        currentL1 = data.currentL1(idx);
-
-        currentL2 = data.currentL2(idx);
-
-        currentL3 = data.currentL3(idx);
-
-        activeMachines = data.activeMachineCount(idx);
-
-        %% ====================================================
-        % LAGS
-        %% ====================================================
-
-        lag1 = data.activePower(idx-1);
-
-        lag2 = data.activePower(idx-2);
-
-        lag3 = data.activePower(idx-3);
-
-        lag4 = data.activePower(idx-4);
-
-        lag8 = data.activePower(idx-8);
-
-        lag16 = data.activePower(idx-16);
-
-        ramp15 = lag1-lag2;
-
-        ramp30 = lag1-lag3;
-
-        ramp1hour = lag1-lag4;
-
-        recentValues = ...
-            data.activePower(idx-3:idx);
-
-        recentMean = mean(recentValues);
-
-        recentMax = max(recentValues);
-
-        recentMin = min(recentValues);
-
-        motor1Change = ...
-            motor1-data.Motor_Line_1_kW(idx-1);
-
-        motor2Change = ...
-            motor2-data.Motor_Line_2_kW(idx-1);
-
-        compressorChange = ...
-            compressor-data.Compressor_1_kW(idx-1);
-
-        pumpChange = ...
-            pump-data.Pump_1_kW(idx-1);
-
-        hvacChange = ...
-            hvac-data.HVAC_System_kW(idx-1);
-
-        productionChange = ...
-            productionLoad-data.productionLoad(idx-1);
-
-        %% ====================================================
-        % TIME FEATURES
+        % HYBRID V6 FORECAST (load at T + 15 min)
         %% ====================================================
 
         currentTime = data.time(idx);
 
-        hourOfDay = ...
-            hour(currentTime)+minute(currentTime)/60;
-
-        dayOfWeek = weekday(currentTime);
-
-        HourSin = sin(2*pi*hourOfDay/24);
-
-        HourCos = cos(2*pi*hourOfDay/24);
-
-        DaySin = sin(2*pi*(dayOfWeek-1)/7);
-
-        DayCos = cos(2*pi*(dayOfWeek-1)/7);
-
-        IsWeekend = double( ...
-            dayOfWeek == 1 || dayOfWeek == 7);
-
-        IsWorkingHour = double( ...
-            hourOfDay >= 8 && ...
-            hourOfDay < 18 && ...
-            IsWeekend == 0);
-
-        IsShift1 = double( ...
-            hourOfDay >= 6 && ...
-            hourOfDay < 14 && ...
-            IsWeekend == 0);
-
-        IsShift2 = double( ...
-            hourOfDay >= 14 && ...
-            hourOfDay < 22 && ...
-            IsWeekend == 0);
-
-        IsNight = double( ...
-            ~(IsShift1 == 1 || IsShift2 == 1));
-
-        previousDay = weekday(data.time(idx-1));
-
-        previousWorkingHour = double( ...
-            previousDay ~= 1 && ...
-            previousDay ~= 7 && ...
-            hour(data.time(idx-1)) >= 8 && ...
-            hour(data.time(idx-1)) < 18);
-
-        shiftTransition = double( ...
-            IsWorkingHour ~= previousWorkingHour);
-
-        if IsWorkingHour == 1
-
-            minutesSinceWorkStart = ...
-                (hourOfDay-8)*60;
-
-        else
-
-            minutesSinceWorkStart = 0;
-
-        end
-
-        if IsWorkingHour == 0 && ...
-                IsWeekend == 0 && ...
-                hourOfDay < 8
-
-            minutesToWorkStart = ...
-                (8-hourOfDay)*60;
-
-        else
-
-            minutesToWorkStart = 0;
-
-        end
-
-        %% ====================================================
-        % 47 FEATURES
-        %% ====================================================
-
-        XInput = [ ...
-            temperature, ...
-            productionLoad, ...
-            motor1, ...
-            motor2, ...
-            compressor, ...
-            pump, ...
-            hvac, ...
-            lighting, ...
-            powerFactor, ...
-            frequency, ...
-            voltages(1), ...
-            voltages(2), ...
-            voltages(3), ...
-            currentL1, ...
-            currentL2, ...
-            currentL3, ...
-            activeMachines, ...
-            lag1, ...
-            lag2, ...
-            lag3, ...
-            lag4, ...
-            lag8, ...
-            lag16, ...
-            ramp15, ...
-            ramp30, ...
-            ramp1hour, ...
-            recentMean, ...
-            recentMax, ...
-            recentMin, ...
-            motor1Change, ...
-            motor2Change, ...
-            compressorChange, ...
-            pumpChange, ...
-            hvacChange, ...
-            productionChange, ...
-            HourSin, ...
-            HourCos, ...
-            DaySin, ...
-            DayCos, ...
-            IsWeekend, ...
-            IsWorkingHour, ...
-            IsShift1, ...
-            IsShift2, ...
-            IsNight, ...
-            shiftTransition, ...
-            minutesSinceWorkStart, ...
-            minutesToWorkStart];
-
-        if numel(XInput) ~= 47
-
-            uialert(fig, ...
-                'ANN feature count mismatch. Expected 47.', ...
-                'Feature Error');
-
-            return;
-
-        end
-
-        %% ====================================================
-        % ANN PREDICTION
-        %% ====================================================
-
-        XInputNorm = ...
-            mapminmax('apply',XInput',PS);
-
-        predictionNorm = net(XInputNorm);
-
-        predictedLoad = ...
-            mapminmax('reverse', ...
-            predictionNorm,YPS);
-
-        predictedLoad = predictedLoad(1);
+        [predictedLoad,peakAlert] = predict_hybrid_v6( ...
+            Xall(idx,:), currentTime + minutes(15), hybridModel);
 
         lastPrediction = predictedLoad;
 
@@ -952,6 +732,13 @@ updateSystem;
 
         end
 
+        if peakAlert
+
+            alarms{end+1} = ...
+                'AI PEAK ALERT';
+
+        end
+
         %% ====================================================
         % DECISION ENGINE
         %% ====================================================
@@ -967,6 +754,12 @@ updateSystem;
             risk = "WARNING";
 
             action = "Prepare peak shaving";
+
+        elseif peakAlert
+
+            risk = "ADVISORY";
+
+            action = "Peak expected - prepare";
 
         elseif loadChange > RAPID_RISE_LIMIT
 
