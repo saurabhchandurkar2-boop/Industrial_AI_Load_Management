@@ -1,170 +1,188 @@
 # Industrial AI Load Management System
 
-> AI-powered industrial electrical load forecasting, energy management, predictive peak management, alert intelligence, and real-time monitoring system developed in MATLAB.
+> Industrial electrical load forecasting, peak-alert tuning, energy management and monitoring in MATLAB, with an honest benchmark of what the neural network really adds.
 
 ![MATLAB](https://img.shields.io/badge/MATLAB-R2024a%2B-orange)
-![AI](https://img.shields.io/badge/AI-ANN%20Forecasting-blue)
-![Status](https://img.shields.io/badge/Project-Completed-success)
+![AI](https://img.shields.io/badge/AI-ANN%20%2B%20Hybrid%20Forecasting-blue)
+![Status](https://img.shields.io/badge/Project-Active-success)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 ---
 
-## Project Overview
+## Overview
 
-The **Industrial AI Load Management System** is an integrated artificial-intelligence-based platform designed for industrial electrical load monitoring, forecasting, energy management, predictive peak-load analysis, alert decision-making, and real-time visualization.
+A MATLAB platform for industrial load monitoring and **15-minute-ahead load forecasting**, with predictive peak management, alert decisions, energy recommendations and dashboards. The forecaster went through six ANN generations (V2 to V6) and was then re-examined against simple baselines. That produced a **hybrid forecaster** and a **tunable peak-alert** model.
 
-The system was developed progressively through multiple Artificial Neural Network (ANN) generations, from **ANN V2 to ANN V6 Forecast**, with improvements in feature engineering, forecasting methodology, validation, leakage analysis, timing verification, and system integration.
-
-The final system combines:
-
-- Industrial electrical load analysis
-- ANN-based future load forecasting
-- Predictive peak-load management
-- Intelligent industrial alerts
-- Energy-management recommendations
-- Machine-level energy analysis
-- Real-time load prediction
-- Integrated AI decision logic
-- MATLAB monitoring dashboards
-- Automated testing and validation
+**The main finding:** ANN V6 scores R2 of about 0.995, but on this simulated plant a plain weekday x time-of-day lookup table scores the same. Letting that lookup carry the schedule and fitting a small model on what it misses cuts average error and gives a peak alert with a chosen operating point.
 
 ---
 
-# ANN V6 Forecast Performance
+## Results at a Glance
 
-The final **ANN V6 Forecast** model achieved strong predictive performance on the project test dataset.
+All numbers are from MATLAB runs on the simulated dataset (`rng(42)`). Reproduce them with the Quick Start below.
 
-| Performance Metric | Result |
+### Single test split (last 15% of the year)
+
+| Model | MAE (kW) | RMSE (kW) | R2 |
+|---|---:|---:|---:|
+| ANN V6 [32 16] | 8.60 | 11.90 | 0.9954 |
+| Weekday x time lookup | 8.20 | 11.23 | 0.9959 |
+| **Hybrid (lookup + Ridge residual)** | **7.69** | **10.57** | **0.9964** |
+
+### Walk-forward benchmark (3 time folds, 2 seeds)
+
+One test split is a single season. Walk-forward validation trains on the past, tests on the next block, then moves forward.
+
+| Model | MAE (kW) | RMSE (kW) | R2 | Peak recall |
+|---|---:|---:|---:|---:|
+| **Hybrid: lookup + Ridge residual** | **7.96** | 10.97 | 0.9961 | 0.16 |
+| Hybrid: lookup + ANN residual | 8.52 | 11.57 | 0.9956 | 0.32 |
+| Weekday x time lookup | 8.88 | 12.07 | 0.9952 | 0.59 |
+| Seasonal naive (7 days) | 10.62 | 14.72 | 0.9929 | 0.26 |
+| **ANN V6 [32 16]** | **12.44** | 19.09 | 0.9880 | 0.38 |
+| Persistence (load now) | 16.04 | 37.07 | 0.9550 | 0.28 |
+
+Full table: [`results/benchmark_walkforward/`](results/benchmark_walkforward/). The benchmark caps the network at 300 epochs, below the 548 its own training run used, so V6's figure may be slightly pessimistic. With 3 folds and 2 seeds, small gaps are not conclusive, but the gap between V6 and the rest is.
+
+### Peak alerts (top 10% of load)
+
+Models trained for average error flatten peaks, so peaks get their own alert rule: raise an alert when `forecast >= peak threshold - margin`. The margin is set on validation data to reach a target recall.
+
+| Setting | Peaks caught | Alerts that were real | False alarms per day |
+|---|---:|---:|---:|
+| Hybrid, no margin | 18% | n/a | low |
+| **Hybrid + margin (target 80% on validation)** | **89%** | 34% | 11.1 |
+
+Raise `TargetRecall` to miss fewer peaks at the cost of more false alarms. Precision stays near 0.3 for every model tried, because the simulator's random noise decides which single 15-minute intervals cross the limit. Choose the operating point by the cost of a missed peak against a false alarm.
+
+---
+
+## Quick Start (fresh clone)
+
+```matlab
+setup_project                 % create folders, generate data, build V6 dataset, train V6
+benchmark_walkforward         % V6 vs baselines vs hybrids, walk-forward, several seeds
+train_hybrid_v6               % hybrid forecaster + peak-alert margin (a few seconds)
+industrial_ai_dashboard_pro   % results dashboard
+run_complete_project          % integrated system (legacy dashboards)
+```
+
+`data/` and `models/` are git-ignored, so `setup_project` regenerates them. Requires MATLAB R2024a or newer with the Deep Learning Toolbox for V6 training; the hybrid model needs no neural network.
+
+No MATLAB? An independent Python version of the benchmarks needs only NumPy, pandas and scikit-learn:
+
+```bash
+python python/benchmark_baselines.py --seeds 3
+python python/peak_alerting.py
+```
+
+It re-creates the simulator with its own random stream, so its numbers differ slightly from MATLAB; the model ranking is the same.
+
+---
+
+## Dashboard
+
+`industrial_ai_dashboard_pro` is a dark-theme results dashboard with four tabs: **Overview** (KPIs and forecast against actual with the peak threshold and missed peaks), **Model Comparison**, **Peak Alerts** and **Error Analysis**. It reads saved result files, so it opens instantly, and it shows the hybrid model automatically once `train_hybrid_v6` has run.
+
+<!-- Add a screenshot: save it as docs/images/dashboard_overview.png, then uncomment
+<p align="center"><img src="docs/images/dashboard_overview.png" width="900"></p>
+-->
+
+---
+
+## Using the Hybrid Model
+
+```matlab
+model = train_hybrid_v6('TargetRecall',0.90);          % tune the peak-alert operating point
+[forecast, alert] = predict_hybrid_v6(X, targetTime);  % X: samples x 72 V6 features
+```
+
+How it works:
+1. A lookup of the mean load for each weekday and 15-minute slot, learned from the training years.
+2. Ridge regression on the 72 V6 features plus the lookup value, fitted to the residual.
+3. An alert margin chosen on the validation split, so the test split stays untouched.
+
+---
+
+## Limitations
+
+- **Simulated data.** Real plants have breakdowns, holidays and drift. The next step is to run the same benchmark on a real public load dataset.
+- **Current load is visible to the model.** Feature columns 3 to 8 are the six machine kW readings at time T. Their sum is the plant load at T, even though the lag features start at T-15 min.
+- **One simulated year.** Seasonal effects beyond one year are not tested.
+- **Original V6 report.** An earlier training run reported MAE 7.915 kW and R2 0.99616. Retraining on the same data gave 8.60 kW and 0.9954. Training is not fully repeatable run to run, which is another reason to report spread over several runs.
+
+---
+
+## Original ANN V6 Report (earlier training run)
+
+| Metric | Result |
 |---|---:|
-| **MAE** | **7.915 kW** |
-| **RMSE** | **10.853 kW** |
-| **MAPE** | **4.529%** |
-| **R-squared (R2)** | **0.99616** |
-| **Mean Bias** | **1.432 kW** |
-| **Maximum Error** | **56.726 kW** |
-| **Performance Test** | **PASS** |
+| MAE | 7.915 kW |
+| RMSE | 10.853 kW |
+| MAPE | 4.529% |
+| R2 | 0.99616 |
+| Mean bias | 1.432 kW |
+| Maximum error | 56.726 kW |
 
-### Load-Range Performance
-
-| Load Range | MAE |
+| Load range | MAE |
 |---|---:|
-| Low Load | 5.357 kW |
-| Medium Load | 5.780 kW |
-| High Load | 12.611 kW |
-| Peak Load | 13.600 kW |
-
-**Peak Load RMSE:** 16.763 kW
-
-The ANN V6 model provides a high-accuracy forecasting foundation for predictive industrial load management.
-
-### ANN V6 Forecast Results
-
-#### Actual vs Predicted Load
+| Low | 5.357 kW |
+| Medium | 5.780 kW |
+| High | 12.611 kW |
+| Peak | 13.600 kW |
 
 <p align="center">
   <img src="results/ann_v6_forecast_training/ann_v6_forecast_actual_vs_predicted.png" width="800">
 </p>
 
-#### Prediction Error Distribution
-
 <p align="center">
   <img src="results/ann_v6_forecast_training/ann_v6_forecast_error_distribution.png" width="650">
 </p>
-
-#### Final Performance Test
 
 <p align="center">
   <img src="results/ann_v6_forecast_performance_test/ann_v6_forecast_performance_test.png" width="800">
 </p>
 
----
-
-# Quick Start (fresh clone)
-
-```matlab
-setup_project                 % creates folders, generates data, builds V6 dataset, trains V6
-benchmark_walkforward         % ANN V6 vs baselines, 5-fold walk-forward, 5 seeds
-run_complete_project          % launch the integrated system
-industrial_ai_dashboard_pro   % modern results dashboard (forecast, model comparison, peak alerts, errors)
-```
-
-`data/` and `models/` are git-ignored, so `setup_project` regenerates them
-(the simulator is seeded, `rng(42)`). No MATLAB? `python python/benchmark_baselines.py`
-runs an independent NumPy/scikit-learn version of the benchmark.
+The `documentation/` reports describe the project as originally delivered, before the benchmark above.
 
 ---
 
-# How Good Is V6, Really? (Benchmark Notes)
-
-The headline V6 numbers come from one chronological 70/15/15 split of one
-simulated year, so the test set is only the last ~2 months. `matlab/evaluation/benchmark_walkforward.m`
-re-scores the model with expanding-window validation and compares it to simple baselines
-(persistence, seasonal-naive, weekday x time-slot mean, ridge).
-
-An indicative run of the Python version (before the hybrid models were added) on data from the same simulator
-(`results/benchmark_walkforward/python_walkforward_summary.csv`) found that a
-**weekday x time-of-day lookup table already reaches MAE ~8.5 kW and R2 ~0.996**,
-which is the same level as the reported V6 result. On simulated data
-with a fixed shift schedule this is expected, and it means R2 alone does not show the ANN
-learning anything beyond the schedule. Run `benchmark_walkforward` to see how V6 compares.
-
-Adding a **hybrid** (weekday x time lookup + a model of the residual) lowered MAE from 8.5
-to ~7.8 kW (std over folds 0.3, versus ~14 for a plain ANN). It did *not* improve peak recall
-(0.57 -> 0.2-0.3): models trained on squared error shrink toward the mean, so peaks need their
-own treatment (lower alert threshold or quantile model).
-
-`python/peak_alerting.py` tests peak detection directly (peak = top 10% of load). A 90th-percentile
-(quantile) hybrid catches ~97% of peaks but raises ~15 false alarms/day; a tuned-margin slot mean
-catches ~82% with ~10/day. Precision stays near 0.3 for every model because the simulator's
-random noise decides which individual intervals cross the limit, so choose the operating point by
-the cost of a missed peak versus a false alarm.
-
-Known caveats:
-- Data is simulated; real plants have breakdowns, holidays, and drifting behaviour.
-- Feature columns 3-8 (the six machine kW readings at time T) sum to the plant load at T,
-  so the model sees the current load even though the `lag` features start at T-15 min.
-- Peak-event recall/precision are reported alongside MAE/RMSE, since peak management
-  cares about exceeding a limit, not average error.
-
----
-
-# System Architecture
+## System Architecture
 
 ```text
-Industrial Electrical Data
-            |
-            v
-Data Generation / Preprocessing
-            |
-            v
-Feature Engineering
-            |
-            v
-ANN Dataset Preparation
-            |
-            v
-ANN V6 Load Forecasting
-            |
-            +----------------------+
-            |                      |
-            v                      v
-    Prediction Analysis     Model Testing
-            |               and Validation
-            +----------+-----------+
-                       |
-                       v
-            Predictive Peak Management
-                       |
-          +------------+------------+
-          |            |            |
-          v            v            v
-   Energy Management  Alert      Real-Time
-                      Engine     Monitoring
-          |            |            |
-          +------------+------------+
-                       |
-                       v
-              Master AI Controller
-                       |
-                       v
-              Industrial AI Dashboard
+Industrial electrical data (simulated)
+        |
+        v
+Data generation, preprocessing, V6 feature engineering (72 features)
+        |
+        +------------------------+---------------------------+
+        |                        |                           |
+        v                        v                           v
+   ANN V6 forecaster    Hybrid forecaster           Baselines
+   (neural network)     (lookup + Ridge residual)   (persistence, seasonal, lookup)
+        |                        |                           |
+        +------------------------+---------------------------+
+                                 |
+                                 v
+                  Walk-forward benchmark, peak-alert margin
+                                 |
+                                 v
+        Predictive peak management  -->  alert engine, energy recommendations
+                                 |
+                                 v
+                  Dashboards (industrial_ai_dashboard_pro) and master controller
+```
+
+---
+
+## Repository Layout
+
+| Path | Contents |
+|---|---|
+| `setup_project.m` | One-command setup for a fresh clone |
+| `matlab/` | Pipeline, training, hybrid model, evaluation, dashboards |
+| `matlab/evaluation/` | Walk-forward benchmark |
+| `python/` | Independent Python benchmarks |
+| `results/` | Figures and benchmark tables |
+| `tests/` | Validation scripts |
+| `gui/`, `documentation/` | Earlier dashboards and reports |
