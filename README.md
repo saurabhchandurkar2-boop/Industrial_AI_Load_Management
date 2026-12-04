@@ -13,7 +13,7 @@
 
 A MATLAB platform for industrial load monitoring and **15-minute-ahead load forecasting**, with predictive peak management, alert decisions, energy recommendations and dashboards. The forecaster went through six ANN generations (V2 to V6) and was then re-examined against simple baselines. That produced a **hybrid forecaster** and a **tunable peak-alert** model.
 
-**The main finding:** ANN V6 scores R2 of about 0.995, but on this simulated plant a plain weekday x time-of-day lookup table scores the same. Letting that lookup carry the schedule and fitting a small model on what it misses cuts average error and gives a peak alert with a chosen operating point.
+**The main finding:** ANN V6 scores R2 of about 0.995, but on this simulated plant a plain weekday x time-of-day lookup table scores the same. Letting that lookup carry the schedule and fitting a small model on what it misses cuts average error and gives a peak alert with a chosen operating point. That result is for the simulated plant: on real public load data the hybrid only matches plain Ridge (see [Real-data check](#real-data-check-uci-electricity-load-diagrams-2012-2014)).
 
 ---
 
@@ -83,11 +83,13 @@ What this shows:
 ## Quick Start (fresh clone)
 
 ```matlab
-setup_project                 % create folders, generate data, build V6 dataset, train V6
-benchmark_walkforward         % V6 vs baselines vs hybrids, walk-forward, several seeds
-train_hybrid_v6               % hybrid forecaster + peak-alert margin (a few seconds)
-industrial_ai_dashboard_pro   % results dashboard
-run_complete_project          % integrated system (legacy dashboards)
+setup_project                   % folders, data, train V6
+benchmark_walkforward           % V6 vs baselines vs hybrids
+train_hybrid_v6                 % hybrid + peak-alert margin
+industrial_ai_dashboard_pro     % results dashboard
+industrial_ai_master_controller % live forecast + alarms
+check_hybrid_integration        % 3 PASS/FAIL checks
+run_complete_project            % legacy integrated system
 ```
 
 `data/` and `models/` are git-ignored, so `setup_project` regenerates them. Requires MATLAB R2024a or newer with the Deep Learning Toolbox for V6 training; the hybrid model needs no neural network.
@@ -114,8 +116,10 @@ It re-creates the simulator with its own random stream, so its numbers differ sl
 ## Using the Hybrid Model
 
 ```matlab
-model = train_hybrid_v6('TargetRecall',0.90);          % tune the peak-alert operating point
-[forecast, alert] = predict_hybrid_v6(X, targetTime);  % X: samples x 72 V6 features
+model = train_hybrid_v6('TargetRecall',0.90);
+% tunes the peak-alert operating point
+[forecast, alert] = predict_hybrid_v6(X, targetTime);
+% X: samples x 72 V6 features
 ```
 
 How it works:
@@ -172,26 +176,27 @@ The `documentation/` reports describe the project as originally delivered, befor
 
 ```text
 Industrial electrical data (simulated)
-        |
-        v
-Data generation, preprocessing, V6 feature engineering (72 features)
-        |
-        +------------------------+---------------------------+
-        |                        |                           |
-        v                        v                           v
-   ANN V6 forecaster    Hybrid forecaster           Baselines
-   (neural network)     (lookup + Ridge residual)   (persistence, seasonal, lookup)
-        |                        |                           |
-        +------------------------+---------------------------+
-                                 |
-                                 v
-                  Walk-forward benchmark, peak-alert margin
-                                 |
-                                 v
-        Predictive peak management  -->  alert engine, energy recommendations
-                                 |
-                                 v
-                  Dashboards (industrial_ai_dashboard_pro) and master controller
+                  |
+                  v
+      Data generation and 72 V6 features
+                  |
+      +-----------+-----------+
+      |           |           |
+      v           v           v
+  ANN V6        Hybrid     Baselines
+ (neural     (lookup +    (persistence,
+  network)    Ridge)       seasonal, lookup)
+      |           |           |
+      +-----------+-----------+
+                  |
+                  v
+   Walk-forward benchmark, peak-alert margin
+                  |
+                  v
+   Peak management -> alerts, recommendations
+                  |
+                  v
+      Dashboard and master controller
 ```
 
 ---
@@ -202,9 +207,11 @@ Data generation, preprocessing, V6 feature engineering (72 features)
 |---|---|
 | `setup_project.m` | One-command setup for a fresh clone |
 | `matlab/` | Pipeline, training, hybrid model, evaluation, dashboards |
-| `matlab/evaluation/` | Walk-forward benchmark |
-| `python/` | Independent Python benchmarks |
+| `matlab/evaluation/` | Walk-forward benchmark and `check_hybrid_integration` |
+| `matlab/industrial_ai_master_controller.m` | Live forecast and alarm window (hybrid model) |
+| `python/` | Independent Python benchmarks, including the real-data test |
 | `results/` | Figures and benchmark tables |
 | `tests/` | Validation scripts |
+| `docs/images/` | Screenshots used in this README |
 | `archive/` | Superseded ANN V2/V3/V5 scripts and early dashboards (history kept) |
 | `documentation/` | Reports from the original release |
