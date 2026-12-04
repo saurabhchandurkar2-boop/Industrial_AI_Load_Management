@@ -116,6 +116,8 @@ run_complete_project            % legacy integrated system
 
 `data/` and `models/` are git-ignored, so `setup_project` regenerates them. Requires MATLAB R2024a or newer with the Deep Learning Toolbox for V6 training; the hybrid model needs no neural network.
 
+**Older programs need the V4 network.** `integrated_industrial_ai_system`, `industrial_alert_decision_engine`, `predictive_peak_management_v2`, `energy_management_ai`, `real_time_data_engine`, `industrial_ai_dashboard_v4` and `industrial_ai_master_dashboard` load the earlier V4 model, which `setup_project` does not create. Train it first with `prepare_ann_data_v4`, then `train_ann_model_v4`. The hybrid model, `industrial_ai_dashboard_pro` and `industrial_ai_master_controller` do not need it. These older programs were not re-tested during the cleanup.
+
 No MATLAB? An independent Python version of the benchmarks needs only NumPy, pandas and scikit-learn:
 
 ```bash
