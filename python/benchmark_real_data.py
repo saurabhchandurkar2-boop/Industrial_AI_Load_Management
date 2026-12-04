@@ -66,6 +66,9 @@ def build(total):
         f[f"lag{lag}"] = y.shift(lag)
     f["mean4"] = y.rolling(4).mean()
     f["mean16"] = y.rolling(16).mean()
+    # same weekday and time, averaged over the previous 8 weeks (only past values:
+    # the target one week ago is y.shift(672 - 1) seen from time T)
+    f["slot8"] = pd.concat([y.shift(672 * k - 1) for k in range(1, 9)], axis=1).mean(axis=1, skipna=False)
     f["ramp1"] = f["lag0"] - f["lag1"]
     f["ramp4"] = f["lag0"] - f["lag4"]
     tgt_time = y.index + pd.Timedelta(minutes=15)
@@ -118,12 +121,13 @@ def main():
     a = ap.parse_args()
 
     total = load_plant(get_data_file(a.data), a.start)
-    X, y, slot, _ = build(total)
+    X, y, slot, _cols = build(total)
     n = len(y)
     print(f"Plant load: {n} usable 15-min rows from {total.index[0]} to {total.index[-1]}")
-    cols = ["lag0", "lag1", "lag2", "lag3", "lag4", "lag8", "lag16", "lag96", "lag672",
-            "mean4", "mean16", "ramp1", "ramp4", "hsin", "hcos", "dsin", "dcos", "weekend"]
+    cols = _cols
     i96, i672, i0 = cols.index("lag96"), cols.index("lag672"), cols.index("lag0")
+    iroll = cols.index("slot8")
+    keep = [i for i, c in enumerate(cols) if c != "slot8"]   # Ridge does not see slot8
 
     start = int(a.init * n)
     edges = np.linspace(start, n, a.folds + 1).astype(int)
@@ -134,11 +138,15 @@ def main():
         persist = X[te, i0]
         st = slot_table(slot[tr], y[tr])
         lookup = st[slot[te]]
-        ridge = ridge_fit(X[tr], y[tr])(X[te])
+        ridge = ridge_fit(X[tr][:, keep], y[tr])(X[te][:, keep])
         # hybrid: lookup + ridge on the residual (features + lookup value)
-        Xh_tr = np.c_[X[tr], st[slot[tr]]]
-        Xh_te = np.c_[X[te], lookup]
+        Xh_tr = np.c_[X[tr][:, keep], st[slot[tr]]]
+        Xh_te = np.c_[X[te][:, keep], lookup]
         hyb = lookup + ridge_fit(Xh_tr, y[tr] - st[slot[tr]])(Xh_te)
+        roll = X[te, iroll]
+        Xr_tr = np.c_[X[tr][:, keep], X[tr, iroll]]
+        Xr_te = np.c_[X[te][:, keep], roll]
+        hyb8 = roll + ridge_fit(Xr_tr, y[tr] - X[tr, iroll])(Xr_te)
         preds = {
             "Persistence": persist,
             "Seasonal naive (24 h)": X[te, i96],
@@ -146,6 +154,8 @@ def main():
             "Weekday x time lookup": lookup,
             "Ridge (lags + time)": ridge,
             "Hybrid: lookup + Ridge residual": hyb,
+            "Rolling lookup (last 8 weeks)": roll,
+            "Hybrid: rolling lookup + Ridge residual": hyb8,
         }
         for name, p in preds.items():
             mae, rmse, r2, skill = metrics(y[te], p, persist)

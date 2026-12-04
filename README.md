@@ -59,23 +59,24 @@ Raise `TargetRecall` to miss fewer peaks at the cost of more false alarms. Preci
 
 The same walk-forward test on real 15-minute data: [370 Portuguese clients](https://archive.ics.uci.edu/dataset/321/electricityloaddiagrams20112014) (CC BY 4.0), summed into one load, 5 time folds. Run it with `python python/benchmark_real_data.py`. Only the Python baselines were run here, not the MATLAB ANN.
 
-| Model | MAE (kW) | R2 | Skill vs persistence |
-|---|---:|---:|---:|
-| **Ridge (lags + time)** | **5,214** | 0.988 | +15.2% |
-| Hybrid: lookup + Ridge residual | 5,232 | 0.988 | +14.9% |
-| Persistence (load now) | 6,156 | 0.984 | 0 |
-| Seasonal naive (24 h) | 10,826 | 0.944 | -76% |
-| Seasonal naive (7 d) | 14,851 | 0.915 | -139% |
-| Weekday x time lookup | 34,878 | 0.683 | -446% |
+| Model | MAE (kW) | RMSE (kW) | R2 | Skill vs persistence |
+|---|---:|---:|---:|---:|
+| **Ridge (lags + time)** | **5,175** | 8,055 | 0.989 | +15.1% |
+| Hybrid: rolling lookup + Ridge residual | 5,186 | 7,999 | 0.989 | +14.9% |
+| Hybrid: lookup + Ridge residual | 5,194 | 8,069 | 0.989 | +14.8% |
+| Persistence (load now) | 6,114 | 9,404 | 0.985 | 0 |
+| Seasonal naive (24 h) | 10,760 | 16,753 | 0.942 | -77% |
+| Seasonal naive (7 d) | 14,482 | 21,862 | 0.915 | -135% |
+| Rolling lookup (last 8 weeks) | 18,996 | 27,431 | 0.864 | -211% |
+| Weekday x time lookup | 32,401 | 42,144 | 0.697 | -416% |
 
 What this shows:
 
 - **The simulated result does not carry over.** On the simulated plant a weekday x time lookup is almost as good as the best model. On real data it is the worst model, because real load drifts (clients join and leave, levels shift over the years), so a fixed weekly average goes stale.
-- **The hybrid gains nothing here.** It is on par with plain Ridge (within 0.4%), since the lookup it builds on is poor on drifting data.
-- **Real forecasting is harder.** The best model beats "load now" by about 15%, against about 50% on the simulated plant.
-- **What does hold:** R2 near 0.99 says little. Persistence alone scores 0.984, so compare against baselines, as this repo does.
-
-An untested idea for drifting data is a lookup built from only the last few weeks.
+- **A fresher lookup helps but is not enough.** Averaging only the last 8 weeks cuts the lookup's error from 32,401 to 18,996 kW, yet it is still about three times worse than "load now".
+- **The hybrid gains nothing here.** Both hybrids are within 0.3% of plain Ridge. The fold-to-fold spread is about 540 kW, so differences this small are noise. On real data the recent load values carry the signal, and a weekly profile adds nothing on top of them.
+- **Real forecasting is harder.** The best models beat "load now" by about 15%, against about 50% on the simulated plant.
+- **What does hold:** R2 near 0.99 says little. Persistence alone scores 0.985, so compare against baselines, as this repo does.
 
 ---
 
