@@ -19,7 +19,7 @@ A MATLAB platform for industrial load monitoring and **15-minute-ahead load fore
 
 ## Results at a Glance
 
-All numbers are from MATLAB runs on the simulated dataset (`rng(42)`). Reproduce them with the Quick Start below.
+The first three tables are MATLAB runs on the simulated dataset (`rng(42)`); reproduce them with the Quick Start below. The two real-data checks further down are Python runs on public datasets.
 
 ### Single test split (last 15% of the year)
 
