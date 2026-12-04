@@ -13,7 +13,7 @@
 
 A MATLAB platform for industrial load monitoring and **15-minute-ahead load forecasting**, with predictive peak management, alert decisions, energy recommendations and dashboards. The forecaster went through six ANN generations (V2 to V6) and was then re-examined against simple baselines. That produced a **hybrid forecaster** and a **tunable peak-alert** model.
 
-**The main finding:** ANN V6 scores R2 of about 0.995, but on this simulated plant a plain weekday x time-of-day lookup table scores the same. Letting that lookup carry the schedule and fitting a small model on what it misses cuts average error and gives a peak alert with a chosen operating point. That result is for the simulated plant: on real public load data the hybrid only matches plain Ridge (see [Real-data check](#real-data-check-uci-electricity-load-diagrams-2012-2014)).
+**The main finding:** ANN V6 scores R2 of about 0.995, but on this simulated plant a plain weekday x time-of-day lookup table scores the same. Letting that lookup carry the schedule and fitting a small model on what it misses cuts average error and gives a peak alert with a chosen operating point. That result is for the simulated plant: on two real public load datasets the hybrid is at best slightly ahead of plain Ridge (see [Real-data check](#real-data-check-uci-electricity-load-diagrams-2012-2014)).
 
 ---
 
@@ -78,6 +78,28 @@ What this shows:
 - **Real forecasting is harder.** The best models beat "load now" by about 15%, against about 50% on the simulated plant.
 - **What does hold:** R2 near 0.99 says little. Persistence alone scores 0.985, so compare against baselines, as this repo does.
 
+### Second real-data check: Delhi grid load (India, 2023-2026)
+
+Delhi's city-wide electricity demand, every 5 minutes, from the [Delhi SLDC data on Kaggle](https://www.kaggle.com/datasets/prash4nt/delhi-sldc-load-data-5-min-resolution) (April 2023 to January 2026, mean load about 4,320 MW). Each three 5-minute readings are averaged into one 15-minute value. The Kaggle page states no licence, so the file is not included in this repo: download `load_data.csv` yourself and run `python python/benchmark_real_data.py --dataset delhi --data path/to/load_data.csv`. This is a whole city, not a single plant, so it shows how the models behave on Indian demand, not on an Indian factory. Same 5-fold walk-forward test.
+
+| Model | MAE (MW) | RMSE (MW) | R2 | Skill vs persistence |
+|---|---:|---:|---:|---:|
+| **Hybrid: lookup + Ridge residual** | **30.6** | 46.5 | 0.997 | +47.1% |
+| Ridge (lags + time) | 31.0 | 46.8 | 0.997 | +46.4% |
+| Hybrid: rolling lookup + Ridge residual | 31.0 | 46.8 | 0.997 | +46.4% |
+| Persistence (load now) | 58.1 | 77.9 | 0.992 | 0 |
+| Seasonal naive (24 h) | 236.9 | 332.2 | 0.850 | -313% |
+| Seasonal naive (7 d) | 374.5 | 498.5 | 0.644 | -556% |
+| Rolling lookup (last 8 weeks) | 655.9 | 840.8 | 0.102 | -1031% |
+| Weekday x time lookup | 1,096.1 | 1,290.8 | -1.175 | -1780% |
+
+What this shows:
+
+- **Learned models help a lot here.** Ridge and the hybrids roughly halve the error of "load now" (+47%), a much bigger gain than on the Portuguese data (+15%).
+- **The hybrid's edge is small.** It beats plain Ridge by 0.4 MW (1.3%) on average and wins in 4 of 5 folds, but the fold-to-fold spread is about 1.5 MW. That is modest evidence, not proof. Its error is 0.71% of mean load, against 1.35% for "load now".
+- **Lookup tables alone fail on seasonal load.** Delhi demand swings between summer and winter, so a weekly profile goes stale quickly; the weekday x time lookup has a negative R2.
+- **Fewer rows than the file holds.** 74,632 of roughly 92,000 possible rows were used, because the 8-week feature needs all eight earlier weeks present and gaps or zero readings remove rows.
+
 ---
 
 ## Quick Start (fresh clone)
@@ -131,7 +153,7 @@ How it works:
 
 ## Limitations
 
-- **Mostly simulated data.** The hybrid model's advantage was measured on simulated data and did not carry over to a real public dataset (see the real-data check above). Treat the simulated results as a test of the method, not as expected accuracy on a real plant.
+- **Mostly simulated data.** The hybrid model's clear advantage was measured on simulated data. On two real datasets it is at best slightly ahead of plain Ridge (+1.3% on Delhi grid load, none on Portuguese client load; see the real-data checks above). Treat the simulated results as a test of the method, not as expected accuracy on a real plant. No real single-plant 15-minute data was tested.
 - **Current load is visible to the model.** Feature columns 3 to 8 are the six machine kW readings at time T. Their sum is the plant load at T, even though the lag features start at T-15 min.
 - **One simulated year.** Seasonal effects beyond one year are not tested.
 - **Original V6 report.** An earlier training run reported MAE 7.915 kW and R2 0.99616. Retraining on the same data gave 8.60 kW and 0.9954. Training is not fully repeatable run to run, which is another reason to report spread over several runs.

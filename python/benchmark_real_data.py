@@ -1,4 +1,9 @@
-"""Walk-forward benchmark on REAL load data (UCI Electricity Load Diagrams 2011-2014).
+"""Walk-forward benchmark on REAL load data.
+
+Two datasets are supported (--dataset):
+  uci    UCI Electricity Load Diagrams 2011-2014 (Portugal, 15-min, auto-download)
+  delhi  Delhi SLDC grid load, 5-min in MW, resampled to 15-min (Kaggle download,
+         pass the CSV with --data; columns: timestamp, load_MW)
 
 Same question as the simulated benchmark: does a learned model beat simple baselines
 at 15-minute-ahead forecasting?  Real data has weather, holidays and noise that the
@@ -10,7 +15,8 @@ Data: https://archive.ics.uci.edu/dataset/321/electricityloaddiagrams20112014
       "plant" load, then forecast the load 15 minutes ahead.
 
 Usage:
-    python python/benchmark_real_data.py                  # downloads ~250 MB once
+    python python/benchmark_real_data.py                  # UCI, downloads ~250 MB once
+    python python/benchmark_real_data.py --dataset delhi --data path\\to\\load_data.csv
     python python/benchmark_real_data.py --data path\\to\\LD2011_2014.txt
     python python/benchmark_real_data.py --folds 5 --start 2012-01-01
 
@@ -57,6 +63,14 @@ def load_plant(path, start):
     total = total.where(total > 0)          # zero rows are the March DST gap
     total = total.asfreq("15min")
     return total
+
+
+def load_delhi(path):
+    df = pd.read_csv(path, parse_dates=["timestamp"])
+    ser = df.set_index("timestamp")["load_MW"].sort_index()
+    ser = ser[~ser.index.duplicated()]
+    ser = ser.where(ser > 0)                 # zero / negative readings are faults
+    return ser.resample("15min").mean()      # mean of three 5-minute readings
 
 
 def build(total):
@@ -113,6 +127,7 @@ def metrics(y, p, persist):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--dataset", choices=["uci", "delhi"], default="uci")
     ap.add_argument("--data", default=None)
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--start", default="2012-01-01")
@@ -120,7 +135,14 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "results", "benchmark_walkforward"))
     a = ap.parse_args()
 
-    total = load_plant(get_data_file(a.data), a.start)
+    if a.dataset == "delhi":
+        if not (a.data and os.path.isfile(a.data)):
+            sys.exit("--dataset delhi needs --data path\\to\\load_data.csv")
+        total = load_delhi(a.data)
+        units = "MW"
+    else:
+        total = load_plant(get_data_file(a.data), a.start)
+        units = "kW"
     X, y, slot, _cols = build(total)
     n = len(y)
     print(f"Plant load: {n} usable 15-min rows from {total.index[0]} to {total.index[-1]}")
@@ -168,10 +190,10 @@ def main():
         R2_mean=("R2", "mean"), SkillVsPersistence=("SkillVsPersistence", "mean")).reset_index()
     summ = summ.sort_values("MAE_mean").reset_index(drop=True)
     os.makedirs(a.out, exist_ok=True)
-    allf.to_csv(os.path.join(a.out, "real_data_uci_all_folds.csv"), index=False)
-    summ.to_csv(os.path.join(a.out, "real_data_uci_summary.csv"), index=False)
+    allf.to_csv(os.path.join(a.out, f"real_data_{a.dataset}_all_folds.csv"), index=False)
+    summ.to_csv(os.path.join(a.out, f"real_data_{a.dataset}_summary.csv"), index=False)
     pd.set_option("display.width", 140)
-    print("\nWalk-forward results on real data (mean over folds, kW; lower MAE is better)")
+    print(f"\nWalk-forward results on real data: {a.dataset} (mean over folds, {units}; lower MAE is better)")
     print(summ.round(3).to_string(index=False))
     print(f"\nSaved to {a.out}")
 
